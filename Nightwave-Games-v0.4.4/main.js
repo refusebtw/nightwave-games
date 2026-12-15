@@ -61,6 +61,7 @@ ipcMain.handle('add',async(_,target)=>{const r=await dialog.showOpenDialog(win,{
 ipcMain.handle('edit',(_,id,name)=>{const g=byId(id);if(g&&typeof name==='string'&&name.trim()){g.name=name.trim().slice(0,200);save();}return clone();});
 ipcMain.handle('fav',(_,id)=>{const g=byId(id);if(g){g.favourite=!g.favourite;save();}return clone();});
 ipcMain.handle('remove',(_,id)=>{games=games.filter(g=>g.id!==id);save();return clone();});
+ipcMain.handle('removeAll',async()=>{if(scanning)throw Error('Wait for the scan to finish.');if(!games.length)return clone();const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Remove all games'],defaultId:0,cancelId:0,title:'Clear library',message:'Remove all games from Nightwave Games?',detail:'This clears library entries, favourites and play statuses. Game files and saves will not be deleted.'});if(r.response===1){const previous=games;games=[];try{save();pending.clear();}catch(e){games=previous;throw e;}}return clone();});
 ipcMain.handle('setStatus',(_,id,status)=>{if(!statusValues.has(status))throw Error('Invalid status');const g=byId(id);if(g){g.status=status;save();}return clone();});
 ipcMain.handle('play',async(_,id)=>{const g=byId(id);if(!g)return 'Game not found';const error=await shell.openPath(g.path);if(!error){if(!g.status||g.status==='never')g.status='playing';g.lastPlayed=new Date().toISOString();save();}return error;});
 ipcMain.handle('folder',(_,id)=>{const g=byId(id);if(g)shell.showItemInFolder(g.path);});
