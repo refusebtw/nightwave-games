@@ -2,8 +2,11 @@ name: Build and publish Windows installer
 on:
   workflow_dispatch:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+    paths:
+      - 'Nightwave-Games-v0.4.4/package.json'
+      - '.github/workflows/release.yml'
 concurrency:
   group: nightwave-games-release
   cancel-in-progress: false
