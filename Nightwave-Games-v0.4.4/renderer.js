@@ -106,7 +106,7 @@ api.onCompanionArtwork(item=>{companionItems.push(item);refreshCompanionArtwork(
 $('companionFolder').onclick=()=>call('openCompanionFolder');
 $('companionPair').onclick=async()=>{const x=await call('getCompanionInfo');$('companionToken').textContent='Pairing token (paste into the extension Options page): '+x.token;};
 $('companionRefresh').onclick=refreshCompanionArtwork;
-$('companionStart').onclick=async()=>{const r=await call('startCompanionScan');$('f95Status').textContent=r.total?'Automatic scan queued for '+r.total+' games. Keep Chrome open and signed in; the extension will process matches in the background.':'No games need artwork.';};
+$('companionStart').onclick=async()=>{const r=await call('startCompanionScan');$('f95Status').textContent=r.total?'Guided artwork queue ready for '+r.total+' games. Open the Chrome companion to see the current title and paste a cover.':'No games need artwork.';};
 $('companionStop').onclick=async()=>{await call('stopCompanionScan');$('f95Status').textContent='Automatic scan stopped.';};
 setInterval(async()=>{try{const st=await call('getCompanionScanState');if(st.active)$('f95Status').textContent='Scanning '+st.done+' / '+st.total+(st.current?' · '+st.current:'');else if(st.total&&st.done==st.total)$('f95Status').textContent='Scan finished: '+st.done+' games checked. Review received artwork below.';}catch{}},2000);
 $('artworkApply').addEventListener('click',()=>{});
