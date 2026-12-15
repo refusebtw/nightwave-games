@@ -22,3 +22,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release:win
+      - name: Notify Discord after release
+        if: success()
+        continue-on-error: true
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if (-not $env:DISCORD_WEBHOOK_URL) { throw "Discord webhook secret missing" }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $payload = @{ content = "Nightwave Games v$version build and publish completed. Releases: https://github.com/refusebtw/nightwave-games/releases"; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 5
+          Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK_URL -Method Post -ContentType 'application/json' -Body $payload
