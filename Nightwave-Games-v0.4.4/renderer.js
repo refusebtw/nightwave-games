@@ -60,6 +60,7 @@ $('manageNone').onclick=()=>document.querySelectorAll('#manageList input').forEa
 async function removeManaged(ids){if(!ids.length)return;try{games=await call('removeSelected',ids);coverCache.clear();$('manageDialog').close();render();}catch{}}
 $('manageSelected').onclick=()=>removeManaged([...document.querySelectorAll('#manageList input:checked')].map(c=>c.value));
 $('manageRemoveAll').onclick=()=>removeManaged(categoryGames().map(g=>g.id));
+$('dedupe').onclick=async()=>{try{const r=await call('dedupe');games=r.games;coverCache.clear();render();$('status').textContent=r.removed?'Merged '+r.removed+' duplicate entries.':'No duplicates merged.';}catch(e){$('status').textContent=String(e);}};
 let syncing=false;
 async function syncLibrary(){if(syncing||document.querySelector('dialog[open]'))return;syncing=true;try{const next=await call('syncMissing');if(next.length!==games.length){games=next;coverCache.clear();render();}}catch{}finally{syncing=false;}}
 window.addEventListener('focus',syncLibrary);
