@@ -1,0 +1,2 @@
+v0.4.1 - Windows icon fix
+Close Nightwave Games. Extract this ZIP into a separate folder. Copy main.js and package.json into your existing project, replacing those files. Keep assets and node_modules. Run npm install, then npm start to test the window icon. Run npm run build:win to build the installer in dist. Install the new build; unpin the old taskbar shortcut and pin the new app if necessary. Existing library remains in the same appData directory. Windows runtime and installer build not tested here.

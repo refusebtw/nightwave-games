@@ -1,0 +1,68 @@
+{
+  "name": "nightwave-games",
+  "version": "0.4.4",
+  "description": "Nightwave Games - local Windows game library and launcher",
+  "author": "Nightwave",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --x64 --publish never",
+    "release:win": "electron-builder --win nsis --x64 --publish always",
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check scanner.js && node --check covers.js"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "39.8.10",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.nightwave.games",
+    "productName": "Nightwave Games",
+    "asar": true,
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "scanner.js",
+      "index.html",
+      "style.css",
+      "assets/**/*",
+      "package.json",
+      "covers.js"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nightwave Games",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "refusebtw",
+        "repo": "nightwave-games",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

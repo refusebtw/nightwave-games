@@ -1,0 +1,79 @@
+'use strict';
+const {app, BrowserWindow, ipcMain, dialog, shell, nativeImage} = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const {randomUUID} = require('node:crypto');
+const scanner = require('./scanner');
+const covers = require('./covers');
+const {autoUpdater} = require('electron-updater');
+
+// The v0.1-v0.3 developer builds wrote here; pin the same directory in the installer.
+app.setPath('userData', path.join(app.getPath('appData'), 'nightwave-games'));
+if (process.platform === 'win32') app.setAppUserModelId('com.nightwave.games');
+let win;
+let games = [];
+let file;
+let scanRoot = null;
+let scanning = false;
+let pending = new Map();
+let updateState = {phase:'idle', message:'No update check performed', current:app.getVersion(), progress:0};
+let updateBusy = false;
+const statusValues = new Set(['never','playing','played']);
+const byId = id => games.find(g=>g.id===id);
+const clone = () => games.map(g=>({...g}));
+const save = () => { const temp=file+'.tmp';fs.writeFileSync(temp,JSON.stringify(games,null,2));fs.renameSync(temp,file); };
+function report(phase,message,extra={}) {updateState={...updateState,...extra,phase,message};if(win&&!win.isDestroyed())win.webContents.send('update-state',updateState);}
+function safeError(e) {return e instanceof Error?e.message:String(e);}
+const installed = () => app.isPackaged;
+
+async function checkUpdates(){
+ if(!installed()) {report('development','Updates require the Windows installer (npm start is development mode).');return updateState;}
+ if(updateBusy||updateState.phase==='ready')return updateState;
+ updateBusy=true;
+ try {report('checking','Checking GitHub Releases…', {progress:0});await autoUpdater.checkForUpdates();}
+ catch(e){report('error',`Update check failed: ${safeError(e)}`);}
+ finally{updateBusy=false;}
+ return updateState;
+}
+autoUpdater.autoDownload=false;
+autoUpdater.autoInstallOnAppQuit=false;
+autoUpdater.on('update-available', info=>report('available',`Version ${info.version} is available.`,{version:info.version,progress:0}));
+autoUpdater.on('update-not-available',()=>report('current','You are using the latest version.',{progress:0}));
+autoUpdater.on('download-progress',x=>report('downloading',`Downloading update: ${Math.round(x.percent)}%`,{progress:x.percent}));
+autoUpdater.on('update-downloaded',info=>report('ready',`Version ${info.version} is ready to install.`,{progress:100,version:info.version}));
+autoUpdater.on('error',e=>{updateBusy=false;report('error',`Updater: ${safeError(e)}`);});
+
+app.whenReady().then(async()=>{
+ const dir=app.getPath('userData');fs.mkdirSync(dir,{recursive:true});file=path.join(dir,'library.json');
+ try {const stored=JSON.parse(fs.readFileSync(file,'utf8'));games=Array.isArray(stored)?stored.filter(g=>g&&typeof g.path==='string'&&typeof g.name==='string'):[];}catch{games=[];}
+ win=new BrowserWindow({icon:path.join(__dirname,'assets','icon.png'),width:1400,height:900,minWidth:920,minHeight:650,backgroundColor:'#0b0c13',show:false,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ win.once('ready-to-show',()=>win.show());
+ win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+ win.webContents.on('will-navigate',e=>e.preventDefault());
+ await win.loadFile('index.html');
+ if(installed())setTimeout(()=>{checkUpdates();},3000);
+});
+app.on('window-all-closed',()=>app.quit());
+
+ipcMain.handle('list',()=>clone());
+ipcMain.handle('getVersion',()=>({version:app.getVersion(),packaged:installed()}));
+ipcMain.handle('add',async(_,target)=>{const r=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:'Windows games',extensions:['exe']}]});if(r.canceled)return clone();for(const p of r.filePaths){if(!games.some(g=>scanner.key(g.path)===scanner.key(p)))games.push({id:randomUUID(),name:path.basename(p,'.exe'),path:p,favourite:target==='favs',status:statusValues.has(target)?target:'never'});}save();return clone();});
+ipcMain.handle('edit',(_,id,name)=>{const g=byId(id);if(g&&typeof name==='string'&&name.trim()){g.name=name.trim().slice(0,200);save();}return clone();});
+ipcMain.handle('fav',(_,id)=>{const g=byId(id);if(g){g.favourite=!g.favourite;save();}return clone();});
+ipcMain.handle('remove',(_,id)=>{games=games.filter(g=>g.id!==id);save();return clone();});
+ipcMain.handle('setStatus',(_,id,status)=>{if(!statusValues.has(status))throw Error('Invalid status');const g=byId(id);if(g){g.status=status;save();}return clone();});
+ipcMain.handle('play',async(_,id)=>{const g=byId(id);if(!g)return 'Game not found';const error=await shell.openPath(g.path);if(!error){if(!g.status||g.status==='never')g.status='playing';g.lastPlayed=new Date().toISOString();save();}return error;});
+ipcMain.handle('folder',(_,id)=>{const g=byId(id);if(g)shell.showItemInFolder(g.path);});
+ipcMain.handle('bulkStatus',(_,ids,status)=>{if(!Array.isArray(ids)||!statusValues.has(status))throw Error('Invalid selection');const selected=new Set(ids);for(const g of games)if(selected.has(g.id))g.status=status;save();return clone();});
+ipcMain.handle('artwork',async(_,id)=>{const g=byId(id);if(!g)return null;try{const files=[g.cover];const dir=path.dirname(g.path);for(const folder of [dir,path.join(dir,'game'),path.join(dir,'www'),path.join(dir,'assets')]){try{for(const name of fs.readdirSync(folder)){if(/^(cover|poster|boxart|folder|banner|title|splash|icon|logo|thumbnail)\.(png|jpe?g|webp)$/i.test(name))files.push(path.join(folder,name));}}catch{}}for(const f of files){if(!f)continue;const img=nativeImage.createFromPath(f);if(!img.isEmpty()){const size=img.getSize();if(f===g.cover||Math.max(size.width,size.height)>=128)return {src:(size.width>800?img.resize({width:800,quality:'best'}):img).toDataURL(),icon:false};}}const img=await app.getFileIcon(g.path,{size:'large'});return img.isEmpty()?null:{src:img.toDataURL(),icon:true};}catch{return null;}});
+ipcMain.handle('chooseCover',async(_,id)=>{const g=byId(id);if(!g)return clone();const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Image files',extensions:['png','jpg','jpeg','webp']}]});if(!r.canceled){g.cover=r.filePaths[0];save();}return clone();});
+ipcMain.handle('clearCover',(_,id)=>{const g=byId(id);if(g){delete g.cover;save();}return clone();});
+ipcMain.handle('scan',async(_,rescan)=>{if(scanning)throw Error('Scan already running');scanning=true;try{if(!rescan||!scanRoot){const r=await dialog.showOpenDialog(win,{properties:['openDirectory']});if(r.canceled)return null;scanRoot=r.filePaths[0];}const result=await scanner.scan(scanRoot);pending=new Map(result.items.filter(x=>!games.some(g=>scanner.key(g.path)===scanner.key(x.path))).map(x=>[randomUUID(),x]));return {root:scanRoot,skipped:result.skipped,items:[...pending].map(([id,x])=>({id,...x}))};}finally{scanning=false;}});
+ipcMain.handle('importScan',(_,ids,target)=>{if(!Array.isArray(ids))throw Error('Invalid selection');for(const id of ids){const x=pending.get(id);if(x&&!games.some(g=>scanner.key(g.path)===scanner.key(x.path)))games.push({id:randomUUID(),name:x.name,path:x.path,favourite:target==='favs',status:statusValues.has(target)?target:'never'});}save();pending.clear();return clone();});
+ipcMain.handle('download',async(_,url)=>{const u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)throw Error('Use an authorised HTTPS download link');win.webContents.downloadURL(u.href);});
+ipcMain.handle('checkUpdates',checkUpdates);
+ipcMain.handle('getUpdateState',()=>updateState);
+ipcMain.handle('downloadUpdate',async()=>{if(!installed())throw Error('Install Nightwave Games first.');if(updateState.phase!=='available')throw Error('No update is available yet.');if(updateBusy)return updateState;updateBusy=true;try{report('downloading','Starting download…',{progress:0});await autoUpdater.downloadUpdate();}catch(e){report('error',safeError(e));}finally{updateBusy=false;}return updateState;});
+ipcMain.handle('installUpdate',()=>{if(updateState.phase!=='ready')throw Error('Update is not downloaded yet.');setImmediate(()=>autoUpdater.quitAndInstall(false,true));return true;});
+
+ipcMain.handle('matchCovers',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openDirectory']});if(r.canceled)return {games:clone(),matched:0,canceled:true};const idx=covers.index(r.filePaths[0]);const dest=path.join(app.getPath('userData'),'covers');fs.mkdirSync(dest,{recursive:true});let matched=0;for(const g of games){if(g.cover)continue;const src=covers.match(idx,g.name);if(!src)continue;try{const img=nativeImage.createFromPath(src);if(img.isEmpty())continue;const size=img.getSize();if(Math.max(size.width,size.height)<128)continue;const target=path.join(dest,randomUUID()+'.png');fs.writeFileSync(target,(size.width>1200?img.resize({width:1200,quality:'best'}):img).toPNG());g.cover=target;matched++;}catch{}}save();return {games:clone(),matched};});
