@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let games=[],view='all',activeGame=null,candidates=[];
 const nav={all:'All Games',playing:'Currently Playing',never:'Never Played',played:'Played',favs:'Favourites'};
 const labelStatus={never:'Never played',playing:'Currently playing',played:'Played'};
-const coverCache=new Map();
+const coverCache=new Map();let selectedId=null;let listMode=localStorage.getItem('nw-view')==='list';let panelVisible=localStorage.getItem('nw-panel')!=='off';
 const call=async(fn,...args)=>{try{return await api[fn](...args);}catch(e){$('status').textContent=e.message;throw e;}};
 function initials(name){return (name.replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('')||'NW').toUpperCase();}
 function addCover(root,g){root.replaceChildren();root.classList.add('art');const fallback=document.createElement('span');fallback.className='art-fallback';fallback.textContent=initials(g.name);root.append(fallback);function show(val){if(!val||!fallback.isConnected)return;const img=new Image();img.src=val.src;img.alt='';if(val.icon)img.className='exe-icon';fallback.replaceWith(img);}if(coverCache.has(g.id)){const val=coverCache.get(g.id);if(val){const img=new Image();img.src=val.src;img.alt='';if(val.icon)img.className='exe-icon';fallback.replaceWith(img);}return;}call('artwork',g.id).then(val=>{coverCache.set(g.id,val);show(val);}).catch(()=>{});}
@@ -13,12 +13,12 @@ function render(){
  for(const id of Object.keys(nav)){const n=games.filter(g=>id==='all'||(id==='favs'?g.favourite:(g.status||'never')===id)).length;const btn=$(id);btn.classList.toggle('active',view===id);btn.querySelector('span').textContent=`${nav[id]} · ${n}`;}
  $('heading').innerHTML='';$('heading').append(document.createTextNode(view==='all'?'Your library':nav[view]));const dot=document.createElement('span');dot.className='heading-dot';dot.textContent='.';$('heading').append(dot);
  $('eyebrowView').textContent=nav[view].toUpperCase();$('count').textContent=`${list.length} GAMES`;
- const grid=$('grid');grid.replaceChildren();
+ const grid=$('grid');grid.classList.toggle('list-mode',listMode);grid.replaceChildren();const sort=$('librarySort').value;if(sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name));if(sort==='recent')list.sort((a,b)=>String(b.lastPlayed||'').localeCompare(String(a.lastPlayed||'')));if(!list.some(g=>g.id===selectedId))selectedId=list[0]?.id||null;updateSelection();
  if(!list.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=games.length?'No games match this section.':'Your library is empty. Import a folder to get started.';grid.append(empty);return;}
  for(const g of list){const card=document.createElement('article');card.className='game';const art=document.createElement('div');art.className='cover';addCover(art,g);wireCoverDrop(art,g.id);art.oncontextmenu=e=>{e.preventDefault();openDetails(g.id);};
  const overlay=document.createElement('div');overlay.className='cover-overlay';const play=document.createElement('button');play.className='play-now';play.textContent='▶  PLAY';play.onclick=async e=>{e.stopPropagation();await playGame(g.id);};const more=document.createElement('button');more.className='cover-more';more.textContent='⋯';more.title='Game details';more.onclick=e=>{e.stopPropagation();openDetails(g.id);};overlay.append(play,more);art.append(overlay);
  const title=document.createElement('h3');title.textContent=g.name;title.title=g.name;const meta=document.createElement('div');meta.className='card-meta';const status=document.createElement('span');status.textContent=labelStatus[g.status||'never'];status.className='status-tag '+(g.status||'never');meta.append(status);if(g.favourite){const star=document.createElement('span');star.textContent='★';star.className='fav-star';meta.append(star);}
- card.append(art,title,meta);card.onclick=()=>openDetails(g.id);card.onkeydown=e=>{if(e.key==='Enter')openDetails(g.id);};card.tabIndex=0;grid.append(card);}
+ card.append(art,title,meta);card.dataset.gameId=g.id;card.classList.toggle('selected',g.id===selectedId);card.onclick=()=>selectGame(g.id);card.ondblclick=()=>playGame(g.id);card.onkeydown=e=>{if(e.key==='Enter')selectGame(g.id);};card.tabIndex=0;grid.append(card);}
 }
 async function refresh(){games=await call('list');render();}
 async function playGame(id){const error=await call('play',id);$('status').textContent=error||'Game launched';await refresh();}
@@ -40,7 +40,13 @@ function renameGame(name){return new Promise(resolve=>{const d=$('renameDialog')
 $('add').onclick=async()=>{games=await call('add',view);render();};
 for(const id of Object.keys(nav))$(id).onclick=()=>{view=id;$('search').value='';render();};
 $('search').oninput=render;
-$('coverSize').oninput=e=>document.documentElement.style.setProperty('--cover-width',e.target.value+'px');
+function selectGame(id){selectedId=id;document.querySelectorAll('#grid .game').forEach(c=>c.classList.toggle('selected',c.dataset.gameId===id));updateSelection();}
+function updateSelection(){const g=games.find(x=>x.id===selectedId);$('selectionPanel').hidden=!panelVisible;$('selectedName').textContent=g?.name||'Select a game';$('selectedMeta').textContent=g?labelStatus[g.status||'never']+(g.lastPlayed?' · Last played '+new Date(g.lastPlayed).toLocaleDateString():''):'';for(const id of ['selectedPlay','selectedDetails','selectedFolder'])$(id).disabled=!g;if(g)addCover($('selectedArt'),g);else $('selectedArt').replaceChildren();}
+$('selectedPlay').onclick=()=>playGame(selectedId);$('selectedDetails').onclick=()=>openDetails(selectedId);$('selectedFolder').onclick=()=>call('folder',selectedId);
+$('viewMode').textContent=listMode?'Grid view':'List view';$('viewMode').onclick=()=>{listMode=!listMode;localStorage.setItem('nw-view',listMode?'list':'grid');$('viewMode').textContent=listMode?'Grid view':'List view';render();};
+$('panelToggle').onclick=()=>{panelVisible=!panelVisible;localStorage.setItem('nw-panel',panelVisible?'on':'off');updateSelection();};
+$('librarySort').value=localStorage.getItem('nw-sort')||'name';$('librarySort').onchange=()=>{localStorage.setItem('nw-sort',$('librarySort').value);render();};
+$('coverSize').value=localStorage.getItem('nw-size')||150;document.documentElement.style.setProperty('--cover-width',$('coverSize').value+'px');$('coverSize').oninput=e=>{document.documentElement.style.setProperty('--cover-width',e.target.value+'px');localStorage.setItem('nw-size',e.target.value);};
 $('downloads').onclick=()=>$('dl').showModal();$('close').onclick=()=>$('dl').close();
 $('go').onclick=async()=>{try{await call('download',$('url').value);$('dl').close();$('status').textContent='Download started. Check your browser download location.';}catch{}};
 async function scanFolder(rescan){$('scan').disabled=$('rescan').disabled=true;$('status').textContent='Scanning folders…';try{const result=await call('scan',rescan);if(!result){$('status').textContent='Scan cancelled';return;}candidates=result.items;$('importTarget').value=view==='all'?'never':view;$('scanInfo').textContent=`${candidates.length} new game executable(s) · ${result.skipped} unreadable folders. ${result.root}`;$('scanList').replaceChildren();for(const x of candidates){const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=true;check.value=x.id;const details=document.createElement('span');details.textContent=`${x.name} · ${x.engine}`;const sub=document.createElement('small');sub.textContent=x.path;details.append(sub);label.append(check,details);$('scanList').append(label);}$('scanDialog').showModal();$('status').textContent='Scan finished';}finally{$('scan').disabled=$('rescan').disabled=false;}}
