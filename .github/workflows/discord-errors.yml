@@ -1,0 +1,23 @@
+name: Discord workflow error alerts
+on:
+  workflow_run:
+    workflows: ["Build and publish Windows installer"]
+    types: [completed]
+permissions: {}
+jobs:
+  alert:
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send safe error summary
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_ERROR_WEBHOOK_URL }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request
+          run=json.load(open(os.environ['GITHUB_EVENT_PATH']))['workflow_run']
+          payload={'embeds':[{'title':'Nightwave Games • Workflow error','description':run['name']+' — '+run['conclusion']+'\n[Inspect GitHub logs]('+run['html_url']+')','color':15548997}],'allowed_mentions':{'parse':[]}}
+          try:
+              with urllib.request.urlopen(urllib.request.Request(os.environ['WEBHOOK'],data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','User-Agent':'Nightwave-Errors/1.0'}),timeout=15): pass
+          except Exception: raise SystemExit('Discord delivery failed')
+          PY
