@@ -1,0 +1,58 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let games=[],view='all',activeGame=null,candidates=[];
+const nav={all:'All Games',playing:'Currently Playing',never:'Never Played',played:'Played',favs:'Favourites'};
+const labelStatus={never:'Never played',playing:'Currently playing',played:'Played'};
+const coverCache=new Map();
+const call=async(fn,...args)=>{try{return await api[fn](...args);}catch(e){$('status').textContent=e.message;throw e;}};
+function initials(name){return (name.replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('')||'NW').toUpperCase();}
+function addCover(root,g){root.replaceChildren();root.classList.add('art');const fallback=document.createElement('span');fallback.className='art-fallback';fallback.textContent=initials(g.name);root.append(fallback);if(coverCache.has(g.id)){const val=coverCache.get(g.id);if(val){const img=new Image();img.src=val;img.alt='';fallback.replaceWith(img);}return;}
+ call('artwork',g.id).then(src=>{coverCache.set(g.id,src);if(!root.isConnected||!src)return;const img=new Image();img.src=src;img.alt='';fallback.replaceWith(img);}).catch(()=>{});
+}
+function render(){
+ const q=$('search').value.trim().toLowerCase();const list=games.filter(g=>(view==='all'||(view==='favs'?g.favourite:(g.status||'never')===view))&&g.name.toLowerCase().includes(q));
+ for(const id of Object.keys(nav)){const n=games.filter(g=>id==='all'||(id==='favs'?g.favourite:(g.status||'never')===id)).length;const btn=$(id);btn.classList.toggle('active',view===id);btn.querySelector('span').textContent=`${nav[id]} · ${n}`;}
+ $('heading').innerHTML='';$('heading').append(document.createTextNode(view==='all'?'Your library':nav[view]));const dot=document.createElement('span');dot.className='heading-dot';dot.textContent='.';$('heading').append(dot);
+ $('eyebrowView').textContent=nav[view].toUpperCase();$('count').textContent=`${list.length} GAMES`;
+ const grid=$('grid');grid.replaceChildren();
+ if(!list.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=games.length?'No games match this section.':'Your library is empty. Import a folder to get started.';grid.append(empty);return;}
+ for(const g of list){const card=document.createElement('article');card.className='game';const art=document.createElement('div');art.className='cover';addCover(art,g);
+ const overlay=document.createElement('div');overlay.className='cover-overlay';const play=document.createElement('button');play.className='play-now';play.textContent='▶  PLAY';play.onclick=async e=>{e.stopPropagation();await playGame(g.id);};const more=document.createElement('button');more.className='cover-more';more.textContent='⋯';more.title='Game details';more.onclick=e=>{e.stopPropagation();openDetails(g.id);};overlay.append(play,more);art.append(overlay);
+ const title=document.createElement('h3');title.textContent=g.name;title.title=g.name;const meta=document.createElement('div');meta.className='card-meta';const status=document.createElement('span');status.textContent=labelStatus[g.status||'never'];status.className='status-tag '+(g.status||'never');meta.append(status);if(g.favourite){const star=document.createElement('span');star.textContent='★';star.className='fav-star';meta.append(star);}
+ card.append(art,title,meta);card.onclick=()=>openDetails(g.id);card.onkeydown=e=>{if(e.key==='Enter')openDetails(g.id);};card.tabIndex=0;grid.append(card);}
+}
+async function refresh(){games=await call('list');render();}
+async function playGame(id){const error=await call('play',id);$('status').textContent=error||'Game launched';await refresh();}
+function showDetails(g){activeGame=g.id;$('detailsTitle').textContent=g.name;$('detailsStatus').value=g.status||'never';$('detailsPath').textContent=g.path;$('detailsFav').textContent=g.favourite?'★ Remove favourite':'☆ Add favourite';addCover($('detailsCover'),g);}
+function openDetails(id){const g=games.find(g=>g.id===id);if(!g)return;showDetails(g);$('detailsDialog').showModal();}
+async function doDetails(op,...args){if(!activeGame)return;games=await call(op,activeGame,...args);coverCache.delete(activeGame);const current=games.find(g=>g.id===activeGame);render();if(current)showDetails(current);else $('detailsDialog').close();}
+$('closeDetails').onclick=()=>$('detailsDialog').close();
+$('detailsStatus').onchange=async()=>{await doDetails('setStatus',$('detailsStatus').value);};
+$('detailsFav').onclick=async()=>doDetails('fav');
+$('detailsFolder').onclick=()=>call('folder',activeGame);
+$('detailsPlay').onclick=async()=>{await playGame(activeGame);$('detailsDialog').close();};
+$('detailsCoverButton').onclick=async()=>doDetails('chooseCover');
+$('detailsClearCover').onclick=async()=>doDetails('clearCover');
+$('detailsRename').onclick=async()=>{const game=games.find(g=>g.id===activeGame);const name=await renameGame(game.name);if(name)await doDetails('edit',name);};
+$('detailsRemove').onclick=async()=>{if(confirm('Remove from Nightwave Games? This will NOT delete game files.'))await doDetails('remove');};
+function renameGame(name){return new Promise(resolve=>{const d=$('renameDialog');$('newName').value=name;d.onclose=()=>resolve(d.returnValue==='ok'?$('newName').value:null);d.showModal();});}
+$('add').onclick=async()=>{games=await call('add');render();};
+for(const id of Object.keys(nav))$(id).onclick=()=>{view=id;$('search').value='';render();};
+$('search').oninput=render;
+$('coverSize').oninput=e=>document.documentElement.style.setProperty('--cover-width',e.target.value+'px');
+$('downloads').onclick=()=>$('dl').showModal();$('close').onclick=()=>$('dl').close();
+$('go').onclick=async()=>{try{await call('download',$('url').value);$('dl').close();$('status').textContent='Download started. Check your browser download location.';}catch{}};
+async function scanFolder(rescan){$('scan').disabled=$('rescan').disabled=true;$('status').textContent='Scanning folders…';try{const result=await call('scan',rescan);if(!result){$('status').textContent='Scan cancelled';return;}candidates=result.items;$('scanInfo').textContent=`${candidates.length} new game executable(s) · ${result.skipped} unreadable folders. ${result.root}`;$('scanList').replaceChildren();for(const x of candidates){const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=true;check.value=x.id;const details=document.createElement('span');details.textContent=`${x.name} · ${x.engine}`;const sub=document.createElement('small');sub.textContent=x.path;details.append(sub);label.append(check,details);$('scanList').append(label);}$('scanDialog').showModal();$('status').textContent='Scan finished';}finally{$('scan').disabled=$('rescan').disabled=false;}}
+$('scan').onclick=()=>scanFolder(false);$('rescan').onclick=()=>scanFolder(true);
+$('selectAll').onclick=()=>document.querySelectorAll('#scanList input').forEach(c=>c.checked=true);
+$('selectNone').onclick=()=>document.querySelectorAll('#scanList input').forEach(c=>c.checked=false);
+$('cancelScan').onclick=()=>$('scanDialog').close();
+$('importSelected').onclick=async()=>{try{const ids=[...document.querySelectorAll('#scanList input:checked')].map(c=>c.value);games=await call('importScan',ids);$('scanDialog').close();view='all';$('search').value='';render();$('status').textContent=`Imported ${ids.length} games.`;}catch{}};
+function renderUpdate(u){$('updateMessage').textContent=u.message;$('updateBadge').textContent=u.message;$('updateProgress').value=u.progress||0;$('updateProgress').hidden=u.phase!=='downloading'&&u.phase!=='ready';$('downloadUpdate').hidden=u.phase!=='available';$('installUpdate').hidden=u.phase!=='ready';}
+api.onUpdate(renderUpdate);
+$('checkUpdates').onclick=async()=>{$('updatesDialog').showModal();renderUpdate(await call('checkUpdates'));};
+$('closeUpdates').onclick=()=>$('updatesDialog').close();
+$('retryUpdates').onclick=async()=>renderUpdate(await call('checkUpdates'));
+$('downloadUpdate').onclick=async()=>renderUpdate(await call('downloadUpdate'));
+$('installUpdate').onclick=async()=>call('installUpdate');
+Promise.all([call('list'),call('getVersion'),call('getUpdateState')]).then(([saved,version,u])=>{games=saved;$('appVersion').textContent=version.version;renderUpdate(u);render();}).catch(e=>$('status').textContent=e.message);

@@ -1,0 +1,1 @@
+Close launcher. Copy all files into existing nightwave-games folder, replacing files. Keep node_modules. Run npm start. Existing library retained. Existing entries without a status default to Never Played; manually adjust as needed. Played games stay Played when relaunched. Windows runtime not tested.
