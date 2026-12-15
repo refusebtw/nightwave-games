@@ -1,6 +1,6 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
-const names=['matchCovers','list','add','edit','fav','remove','removeAll','dedupe','mergeDuplicates','removeSelected','syncMissing','play','folder','download','scan','importScan','setStatus','bulkStatus','getVersion','artwork','chooseCover','clearCover','checkUpdates','getUpdateState','downloadUpdate','installUpdate'];
+const names=['matchCovers','list','add','edit','fav','remove','removeAll','dedupe','mergeDuplicates','removeSelected','syncMissing','play','folder','download','scan','importScan','setStatus','bulkStatus','getVersion','artwork','chooseCover','pasteCover','dropCover','clearCover','checkUpdates','getUpdateState','downloadUpdate','installUpdate'];
 const api=Object.fromEntries(names.map(k=>[k,(...args)=>ipcRenderer.invoke(k,...args)]));
 api.onUpdate=listener=>{const cb=(_,state)=>listener(state);ipcRenderer.on('update-state',cb);return ()=>ipcRenderer.removeListener('update-state',cb);};
 contextBridge.exposeInMainWorld('api',api);
