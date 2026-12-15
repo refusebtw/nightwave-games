@@ -99,8 +99,9 @@ ipcMain.handle('downloadUpdate',async()=>{if(!installed())throw Error('Install N
 ipcMain.handle('installUpdate',()=>{if(updateState.phase!=='ready')throw Error('Update is not downloaded yet.');setImmediate(()=>autoUpdater.quitAndInstall(true,true));return true;});
 
 const f95Session=()=>session.fromPartition('persist:f95zone');
-ipcMain.handle('getCompanionInfo',()=>({token:companionToken,extensionPath:path.join(__dirname,'chrome-companion')}));
+ipcMain.handle('getCompanionInfo',()=>({token:companionToken,extensionPath:app.isPackaged?path.join(process.resourcesPath,'chrome-companion'):path.join(__dirname,'chrome-companion')}));
 ipcMain.handle('openF95Search',(_,title)=>{const q=encodeURIComponent(String(title||''));return shell.openExternal('https://f95zone.to/search/?q='+q);});
+ipcMain.handle('openCompanionFolder',()=>shell.openPath(app.isPackaged?path.join(process.resourcesPath,'chrome-companion'):path.join(__dirname,'chrome-companion')));
 ipcMain.handle('getCompanionArtwork',()=>[...companionArtwork.entries()].map(([token,v])=>({token,title:v.title,url:v.url,preview:v.preview})));
 ipcMain.handle('connectF95',async()=>{const w=new BrowserWindow({width:1100,height:800,parent:win,webPreferences:{partition:'persist:f95zone',contextIsolation:true,nodeIntegration:false}});await w.loadURL('https://f95zone.to/');return true;});
 ipcMain.handle('f95Status',async()=>{const c=await f95Session().cookies.get({url:'https://f95zone.to/'});return {connected:c.some(x=>/xf_user|xf_session/i.test(x.name))};});
