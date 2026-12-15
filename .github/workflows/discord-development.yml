@@ -1,0 +1,31 @@
+name: Discord development updates
+on:
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send commit summary
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEV_WEBHOOK_URL }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request
+          event=json.load(open(os.environ['GITHUB_EVENT_PATH']))
+          commits=event.get('commits',[])
+          lines=['• '+c['message'].splitlines()[0][:250] for c in commits[:15]]
+          if len(commits)>15: lines.append('• Additional commits omitted')
+          link=event.get('compare','')
+          description='\n'.join(lines) or 'Branch updated'
+          if link: description+='\n[View changes]('+link+')'
+          payload={'embeds':[{'title':'Nightwave Games • Development update','description':description[:3900],'color':7758042}],'allowed_mentions':{'parse':[]}}
+          try:
+              with urllib.request.urlopen(urllib.request.Request(os.environ['WEBHOOK'],data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','User-Agent':'Nightwave-Notifier/1.0'}),timeout=20) as response:
+                  print('Discord status:',response.status)
+          except Exception:
+              raise SystemExit('Discord notification failed')
+          PY
