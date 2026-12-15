@@ -56,7 +56,11 @@ app.whenReady().then(async()=>{
 });
 app.on('window-all-closed',()=>app.quit());
 
+// Only prune missing executables when their drive and immediate parent are accessible.
+function syncMissing(){const kept=games.filter(g=>{try{fs.statSync(g.path);return true;}catch(e){if(e.code!=='ENOENT')return true;try{const root=path.parse(g.path).root;fs.accessSync(root);let parent=path.dirname(g.path);while(parent!==root){try{fs.readdirSync(parent);return false;}catch(err){if(err.code!=='ENOENT')return true;parent=path.dirname(parent);}}return true;}catch{return true;}}});if(kept.length!==games.length){const old=games;games=kept;try{save();}catch(e){games=old;throw e;}}return clone();}
 ipcMain.handle('list',()=>clone());
+ipcMain.handle('syncMissing',()=>syncMissing());
+ipcMain.handle('removeSelected',async(_,ids)=>{if(!Array.isArray(ids))throw Error('Invalid selection');const selected=new Set(ids);const count=games.filter(g=>selected.has(g.id)).length;if(!count)return clone();const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancel','Remove games'],defaultId:0,cancelId:0,message:'Remove '+count+' game(s) from the library?',detail:'Game files and saves will not be deleted.'});if(r.response===1){const old=games;games=games.filter(g=>!selected.has(g.id));try{save();}catch(e){games=old;throw e;}}return clone();});
 ipcMain.handle('getVersion',()=>({version:app.getVersion(),packaged:installed()}));
 ipcMain.handle('add',async(_,target)=>{const r=await dialog.showOpenDialog(win,{properties:['openFile','multiSelections'],filters:[{name:'Windows games',extensions:['exe']}]});if(r.canceled)return clone();for(const p of r.filePaths){if(!games.some(g=>scanner.key(g.path)===scanner.key(p)))games.push({id:randomUUID(),name:path.basename(p,'.exe'),path:p,favourite:target==='favs',status:statusValues.has(target)?target:'never'});}save();return clone();});
 ipcMain.handle('edit',(_,id,name)=>{const g=byId(id);if(g&&typeof name==='string'&&name.trim()){g.name=name.trim().slice(0,200);save();}return clone();});
