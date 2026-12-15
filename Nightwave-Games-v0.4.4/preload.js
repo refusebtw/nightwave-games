@@ -1,6 +1,6 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
-const names=['matchCovers','scanArtwork','applyArtwork','list','add','edit','fav','remove','removeAll','dedupe','mergeDuplicates','removeSelected','syncMissing','play','folder','download','scan','importScan','setStatus','bulkStatus','getVersion','artwork','chooseCover','pasteCover','dropCover','clearCover','checkUpdates','getUpdateState','downloadUpdate','installUpdate'];
+const names=['matchCovers','scanArtwork','applyArtwork','connectF95','f95Status','searchF95Artwork','list','add','edit','fav','remove','removeAll','dedupe','mergeDuplicates','removeSelected','syncMissing','play','folder','download','scan','importScan','setStatus','bulkStatus','getVersion','artwork','chooseCover','pasteCover','dropCover','clearCover','checkUpdates','getUpdateState','downloadUpdate','installUpdate'];
 const api=Object.fromEntries(names.map(k=>[k,(...args)=>ipcRenderer.invoke(k,...args)]));
 api.onArtworkScanProgress=listener=>{const cb=(_,state)=>listener(state);ipcRenderer.on('artwork-scan-progress',cb);return ()=>ipcRenderer.removeListener('artwork-scan-progress',cb);};
 api.onUpdate=listener=>{const cb=(_,state)=>listener(state);ipcRenderer.on('update-state',cb);return ()=>ipcRenderer.removeListener('update-state',cb);};
