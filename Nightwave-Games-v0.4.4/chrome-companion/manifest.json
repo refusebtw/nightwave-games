@@ -1,31 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Nightwave F95Zone Companion",
-  "version": "1.1.0",
-  "description": "Automatically searches F95Zone for matching game covers using your signed-in Chrome session.",
+  "version": "1.2.0",
+  "description": "Send manually selected non-explicit local game artwork to Nightwave.",
   "permissions": [
     "storage",
     "alarms"
   ],
   "host_permissions": [
-    "https://f95zone.to/*",
-    "https://*.f95zone.to/*",
     "http://127.0.0.1:32179/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://f95zone.to/threads/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "action": {
     "default_popup": "popup.html"
   },
