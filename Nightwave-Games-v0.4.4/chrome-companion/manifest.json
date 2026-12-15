@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Nightwave F95Zone Companion",
+  "version": "1.0.0",
+  "description": "Send F95Zone game artwork you are viewing to your local Nightwave Games library.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://f95zone.to/*",
+    "https://*.f95zone.to/*",
+    "http://127.0.0.1:32179/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://f95zone.to/threads/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html"
+}
