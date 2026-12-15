@@ -15,14 +15,14 @@ function render(){
  $('eyebrowView').textContent=nav[view].toUpperCase();$('count').textContent=`${list.length} GAMES`;
  const grid=$('grid');grid.replaceChildren();
  if(!list.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=games.length?'No games match this section.':'Your library is empty. Import a folder to get started.';grid.append(empty);return;}
- for(const g of list){const card=document.createElement('article');card.className='game';const art=document.createElement('div');art.className='cover';addCover(art,g);
+ for(const g of list){const card=document.createElement('article');card.className='game';const art=document.createElement('div');art.className='cover';addCover(art,g);wireCoverDrop(art,g.id);art.oncontextmenu=e=>{e.preventDefault();openDetails(g.id);};
  const overlay=document.createElement('div');overlay.className='cover-overlay';const play=document.createElement('button');play.className='play-now';play.textContent='▶  PLAY';play.onclick=async e=>{e.stopPropagation();await playGame(g.id);};const more=document.createElement('button');more.className='cover-more';more.textContent='⋯';more.title='Game details';more.onclick=e=>{e.stopPropagation();openDetails(g.id);};overlay.append(play,more);art.append(overlay);
  const title=document.createElement('h3');title.textContent=g.name;title.title=g.name;const meta=document.createElement('div');meta.className='card-meta';const status=document.createElement('span');status.textContent=labelStatus[g.status||'never'];status.className='status-tag '+(g.status||'never');meta.append(status);if(g.favourite){const star=document.createElement('span');star.textContent='★';star.className='fav-star';meta.append(star);}
  card.append(art,title,meta);card.onclick=()=>openDetails(g.id);card.onkeydown=e=>{if(e.key==='Enter')openDetails(g.id);};card.tabIndex=0;grid.append(card);}
 }
 async function refresh(){games=await call('list');render();}
 async function playGame(id){const error=await call('play',id);$('status').textContent=error||'Game launched';await refresh();}
-function showDetails(g){activeGame=g.id;$('detailsTitle').textContent=g.name;$('detailsStatus').value=g.status||'never';$('detailsPath').textContent=g.path;$('detailsFav').textContent=g.favourite?'★ Remove favourite':'☆ Add favourite';addCover($('detailsCover'),g);}
+function showDetails(g){activeGame=g.id;$('detailsTitle').textContent=g.name;$('detailsStatus').value=g.status||'never';$('detailsPath').textContent=g.path;$('detailsFav').textContent=g.favourite?'★ Remove favourite':'☆ Add favourite';addCover($('detailsCover'),g);wireCoverDrop($('detailsCover'),g.id);}
 function openDetails(id){const g=games.find(g=>g.id===id);if(!g)return;showDetails(g);$('detailsDialog').showModal();}
 async function doDetails(op,...args){if(!activeGame)return;games=await call(op,activeGame,...args);coverCache.delete(activeGame);const current=games.find(g=>g.id===activeGame);render();if(current)showDetails(current);else $('detailsDialog').close();}
 $('closeDetails').onclick=()=>$('detailsDialog').close();
@@ -30,6 +30,8 @@ $('detailsStatus').onchange=async()=>{await doDetails('setStatus',$('detailsStat
 $('detailsFav').onclick=async()=>doDetails('fav');
 $('detailsFolder').onclick=()=>call('folder',activeGame);
 $('detailsPlay').onclick=async()=>{await playGame(activeGame);$('detailsDialog').close();};
+function wireCoverDrop(el,id){el.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';};el.ondrop=async e=>{e.preventDefault();e.stopPropagation();try{const f=e.dataTransfer.files[0];if(!f||!/^image\/(png|jpeg|webp)$/.test(f.type)||f.size>20000000)throw Error('Drop a PNG, JPEG or WebP image under 20 MB.');const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});games=await call('dropCover',id,data);coverCache.delete(id);render();if(activeGame===id&&$('detailsDialog').open)showDetails(games.find(g=>g.id===id));}catch(e){alert(String(e));}};}
+$('detailsPasteCover').onclick=async()=>{try{await doDetails('pasteCover');}catch(e){alert(String(e));}};
 $('detailsCoverButton').onclick=async()=>doDetails('chooseCover');
 $('detailsClearCover').onclick=async()=>doDetails('clearCover');
 $('detailsRename').onclick=async()=>{const game=games.find(g=>g.id===activeGame);const name=await renameGame(game.name);if(name)await doDetails('edit',name);};
