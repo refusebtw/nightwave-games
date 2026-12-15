@@ -1,6 +1,6 @@
 {
   "name": "nightwave-games",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "description": "Nightwave Games - local Windows game library and launcher",
   "author": "Nightwave",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "start": "electron .",
     "build:win": "electron-builder --win nsis --x64 --publish never",
     "release:win": "electron-builder --win nsis --x64 --publish always",
-    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check scanner.js && node --check covers.js && node --check chrome-companion/background.js && node --check chrome-companion/content.js && node --check chrome-companion/options.js"
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check scanner.js && node --check covers.js && node --check chrome-companion/background.js && node --check chrome-companion/content.js && node --check chrome-companion/options.js && node --check chrome-companion/popup.js"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
