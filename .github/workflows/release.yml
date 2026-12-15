@@ -3,12 +3,18 @@ on:
   push:
     tags:
       - 'v*'
+    paths:
+      - 'Nightwave-Games-v0.4.4/**'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Nightwave-Games-v0.4.4
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
