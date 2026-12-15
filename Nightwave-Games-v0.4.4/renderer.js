@@ -52,6 +52,18 @@ $('bulkAll').onclick=()=>document.querySelectorAll('#bulkList input').forEach(c=
 $('bulkCancel').onclick=()=>$('bulkDialog').close();
 $('bulkApply').onclick=async()=>{const ids=[...document.querySelectorAll('#bulkList input:checked')].map(c=>c.value);games=await call('bulkStatus',ids,$('bulkTarget').value);$('bulkDialog').close();render();};
 $('removeAll').onclick=async()=>{try{games=await call('removeAll');coverCache.clear();render();if(!games.length){$('updatesDialog').close();$('status').textContent='Library cleared.';}}catch{}};
+const categoryGames=()=>games.filter(g=>view==='all'||(view==='favs'?g.favourite:(g.status||'never')===view));
+$('manageGames').onclick=()=>{$('manageTitle').textContent='Remove games · '+nav[view];$('manageList').replaceChildren();for(const g of categoryGames()){const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.value=g.id;l.append(c,document.createTextNode(' '+g.name));$('manageList').append(l);}$('manageDialog').showModal();};
+$('manageClose').onclick=()=>$('manageDialog').close();
+$('manageAll').onclick=()=>document.querySelectorAll('#manageList input').forEach(c=>c.checked=true);
+$('manageNone').onclick=()=>document.querySelectorAll('#manageList input').forEach(c=>c.checked=false);
+async function removeManaged(ids){if(!ids.length)return;try{games=await call('removeSelected',ids);coverCache.clear();$('manageDialog').close();render();}catch{}}
+$('manageSelected').onclick=()=>removeManaged([...document.querySelectorAll('#manageList input:checked')].map(c=>c.value));
+$('manageRemoveAll').onclick=()=>removeManaged(categoryGames().map(g=>g.id));
+let syncing=false;
+async function syncLibrary(){if(syncing||document.querySelector('dialog[open]'))return;syncing=true;try{const next=await call('syncMissing');if(next.length!==games.length){games=next;coverCache.clear();render();}}catch{}finally{syncing=false;}}
+window.addEventListener('focus',syncLibrary);
+setInterval(syncLibrary,30000);
 function renderUpdate(u){$('updateMessage').textContent=u.message;$('updateBadge').textContent=u.message;$('updateProgress').value=u.progress||0;$('updateProgress').hidden=u.phase!=='downloading'&&u.phase!=='ready';$('downloadUpdate').hidden=u.phase!=='available';$('installUpdate').hidden=u.phase!=='ready';}
 api.onUpdate(renderUpdate);
 $('checkUpdates').onclick=async()=>{$('updatesDialog').showModal();renderUpdate(await call('checkUpdates'));};
@@ -59,6 +71,6 @@ $('closeUpdates').onclick=()=>$('updatesDialog').close();
 $('retryUpdates').onclick=async()=>renderUpdate(await call('checkUpdates'));
 $('downloadUpdate').onclick=async()=>renderUpdate(await call('downloadUpdate'));
 $('installUpdate').onclick=async()=>call('installUpdate');
-Promise.all([call('list'),call('getVersion'),call('getUpdateState')]).then(([saved,version,u])=>{games=saved;$('appVersion').textContent=version.version;$('settingsVersion').textContent=version.version;renderUpdate(u);render();}).catch(e=>$('status').textContent=e.message);
+Promise.all([call('syncMissing'),call('getVersion'),call('getUpdateState')]).then(([saved,version,u])=>{games=saved;$('appVersion').textContent=version.version;$('settingsVersion').textContent=version.version;renderUpdate(u);render();}).catch(e=>$('status').textContent=e.message);
 
 $('matchCovers').onclick=async()=>{const b=$('matchCovers');b.disabled=true;try{const r=await call('matchCovers');if(!r.canceled){games=r.games;coverCache.clear();render();$('status').textContent=`Matched ${r.matched} covers. Existing custom covers were kept.`;}}finally{b.disabled=false;}};
