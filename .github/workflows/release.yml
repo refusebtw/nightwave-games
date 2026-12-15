@@ -3,6 +3,8 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
     paths:
       - 'Nightwave-Games-v0.4.4/**'
       - '.github/workflows/release.yml'
@@ -32,6 +34,17 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Verify source
         run: npm run check
+      - name: Ensure release tag exists
+        shell: pwsh
+        run: |
+          $tag = 'v${{ steps.version.outputs.version }}'
+          $existing = git ls-remote --tags origin "refs/tags/$tag"
+          if (-not $existing) {
+            git tag $tag
+            if ($LASTEXITCODE -ne 0) { throw 'Tag creation failed' }
+            git push origin "refs/tags/$tag"
+            if ($LASTEXITCODE -ne 0) { throw 'Tag push failed' }
+          }
       - name: Build and publish installer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
