@@ -8,6 +8,7 @@ const call=async(fn,...args)=>{try{return await api[fn](...args);}catch(e){$('st
 function initials(name){return (name.replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('')||'NW').toUpperCase();}
 function addCover(root,g){root.replaceChildren();root.classList.add('art');const fallback=document.createElement('span');fallback.className='art-fallback';fallback.textContent=initials(g.name);root.append(fallback);function show(val){if(!val||!fallback.isConnected)return;const img=new Image();img.src=val.src;img.alt='';if(val.icon)img.className='exe-icon';fallback.replaceWith(img);}if(coverCache.has(g.id)){const val=coverCache.get(g.id);if(val){const img=new Image();img.src=val.src;img.alt='';if(val.icon)img.className='exe-icon';fallback.replaceWith(img);}return;}call('artwork',g.id).then(val=>{coverCache.set(g.id,val);show(val);}).catch(()=>{});}
 function render(){
+ $('removeAll').disabled=!games.length;
  const q=$('search').value.trim().toLowerCase();const list=games.filter(g=>(view==='all'||(view==='favs'?g.favourite:(g.status||'never')===view))&&g.name.toLowerCase().includes(q));
  for(const id of Object.keys(nav)){const n=games.filter(g=>id==='all'||(id==='favs'?g.favourite:(g.status||'never')===id)).length;const btn=$(id);btn.classList.toggle('active',view===id);btn.querySelector('span').textContent=`${nav[id]} · ${n}`;}
  $('heading').innerHTML='';$('heading').append(document.createTextNode(view==='all'?'Your library':nav[view]));const dot=document.createElement('span');dot.className='heading-dot';dot.textContent='.';$('heading').append(dot);
@@ -50,6 +51,7 @@ $('bulkMove').onclick=()=>{const q=$('search').value.trim().toLowerCase();$('bul
 $('bulkAll').onclick=()=>document.querySelectorAll('#bulkList input').forEach(c=>c.checked=true);
 $('bulkCancel').onclick=()=>$('bulkDialog').close();
 $('bulkApply').onclick=async()=>{const ids=[...document.querySelectorAll('#bulkList input:checked')].map(c=>c.value);games=await call('bulkStatus',ids,$('bulkTarget').value);$('bulkDialog').close();render();};
+$('removeAll').onclick=async()=>{try{games=await call('removeAll');coverCache.clear();render();if(!games.length){$('updatesDialog').close();$('status').textContent='Library cleared.';}}catch{}};
 function renderUpdate(u){$('updateMessage').textContent=u.message;$('updateBadge').textContent=u.message;$('updateProgress').value=u.progress||0;$('updateProgress').hidden=u.phase!=='downloading'&&u.phase!=='ready';$('downloadUpdate').hidden=u.phase!=='available';$('installUpdate').hidden=u.phase!=='ready';}
 api.onUpdate(renderUpdate);
 $('checkUpdates').onclick=async()=>{$('updatesDialog').showModal();renderUpdate(await call('checkUpdates'));};
@@ -57,6 +59,6 @@ $('closeUpdates').onclick=()=>$('updatesDialog').close();
 $('retryUpdates').onclick=async()=>renderUpdate(await call('checkUpdates'));
 $('downloadUpdate').onclick=async()=>renderUpdate(await call('downloadUpdate'));
 $('installUpdate').onclick=async()=>call('installUpdate');
-Promise.all([call('list'),call('getVersion'),call('getUpdateState')]).then(([saved,version,u])=>{games=saved;$('appVersion').textContent=version.version;renderUpdate(u);render();}).catch(e=>$('status').textContent=e.message);
+Promise.all([call('list'),call('getVersion'),call('getUpdateState')]).then(([saved,version,u])=>{games=saved;$('appVersion').textContent=version.version;$('settingsVersion').textContent=version.version;renderUpdate(u);render();}).catch(e=>$('status').textContent=e.message);
 
 $('matchCovers').onclick=async()=>{const b=$('matchCovers');b.disabled=true;try{const r=await call('matchCovers');if(!r.canceled){games=r.games;coverCache.clear();render();$('status').textContent=`Matched ${r.matched} covers. Existing custom covers were kept.`;}}finally{b.disabled=false;}};
