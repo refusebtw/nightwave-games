@@ -47,6 +47,7 @@ app.whenReady().then(async()=>{
  const dir=app.getPath('userData');fs.mkdirSync(dir,{recursive:true});file=path.join(dir,'library.json');
  try {const stored=JSON.parse(fs.readFileSync(file,'utf8'));games=Array.isArray(stored)?stored.filter(g=>g&&typeof g.path==='string'&&typeof g.name==='string'):[];}catch{games=[];}
  win=new BrowserWindow({icon:path.join(__dirname,'assets','icon.png'),width:1400,height:900,minWidth:920,minHeight:650,backgroundColor:'#0b0c13',show:false,webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ win.removeMenu();
  win.once('ready-to-show',()=>win.show());
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',e=>e.preventDefault());
