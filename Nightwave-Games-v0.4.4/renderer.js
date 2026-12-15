@@ -106,6 +106,7 @@ api.onCompanionArtwork(item=>{companionItems.push(item);refreshCompanionArtwork(
 $('companionFolder').onclick=()=>call('openCompanionFolder');
 $('companionPair').onclick=async()=>{const x=await call('getCompanionInfo');$('companionToken').textContent='Pairing token (paste into the extension Options page): '+x.token;};
 $('companionRefresh').onclick=refreshCompanionArtwork;
+$('companionNext').onclick=async()=>{const r=await call('openNextF95Search');$('f95Status').textContent=r.done?'No games missing artwork.':'Opened Chrome search for '+r.name+'. Open the matching thread and click Send artwork to Nightwave.';};
 $('artworkApply').addEventListener('click',()=>{});
 refreshCompanionArtwork();
 
