@@ -9,6 +9,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,20 +18,84 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Verify source
         run: npm run check
       - name: Build and publish installer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release:win
-      - name: Notify Discord after release
-        if: success()
-        continue-on-error: true
-        shell: pwsh
+
+  discord-start:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Send development and build notifications
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DEV_URL: ${{ secrets.DISCORD_DEV_WEBHOOK_URL }}
+          BUILD_URL: ${{ secrets.DISCORD_BUILD_WEBHOOK_URL }}
+          CHANGE: ${{ github.event.head_commit.message }}
+          RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if (-not $env:DISCORD_WEBHOOK_URL) { throw "Discord webhook secret missing" }
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $payload = @{ content = "Nightwave Games v$version build and publish completed. Releases: https://github.com/refusebtw/nightwave-games/releases"; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 5
-          Invoke-RestMethod -Uri $env:DISCORD_WEBHOOK_URL -Method Post -ContentType 'application/json' -Body $payload
+          python3 - <<'PY'
+          import os,json,urllib.request
+          def send(key,title,description,color):
+              url=os.environ.get(key)
+              if not url:
+                  print('Missing webhook:',key)
+                  return
+              data={'embeds':[{'title':title,'description':description[:3900],'color':color,'footer':{'text':'Nightwave Games'}}],'allowed_mentions':{'parse':[]}}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,data=json.dumps(data).encode(),headers={'Content-Type':'application/json','User-Agent':'Nightwave-Notifier/1.0'}),timeout=20) as response:
+                      print(key,response.status)
+              except Exception:
+                  print('Webhook delivery failed:',key)
+          link=os.environ['RUN_LINK']
+          change=os.environ.get('CHANGE','').strip() or 'Manual workflow run'
+          send('DEV_URL','Nightwave Games • Development update',change+'\n[GitHub run]('+link+')',7758042)
+          send('BUILD_URL','Nightwave Games • Build started','[GitHub run]('+link+')',7758042)
+          PY
+
+  discord-finish:
+    runs-on: ubuntu-latest
+    needs: [discord-start, windows]
+    if: always()
+    continue-on-error: true
+    steps:
+      - name: Send build result and release announcement
+        env:
+          DEV_URL: ${{ secrets.DISCORD_DEV_WEBHOOK_URL }}
+          BUILD_URL: ${{ secrets.DISCORD_BUILD_WEBHOOK_URL }}
+          CHANGE: ${{ github.event.head_commit.message }}
+          RUN_LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RELEASE_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request
+          def send(key,title,description,color):
+              url=os.environ.get(key)
+              if not url:
+                  print('Missing webhook:',key)
+                  return
+              data={'embeds':[{'title':title,'description':description[:3900],'color':color,'footer':{'text':'Nightwave Games'}}],'allowed_mentions':{'parse':[]}}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,data=json.dumps(data).encode(),headers={'Content-Type':'application/json','User-Agent':'Nightwave-Notifier/1.0'}),timeout=20) as response:
+                      print(key,response.status)
+              except Exception:
+                  print('Webhook delivery failed:',key)
+          link=os.environ['RUN_LINK']
+          change=os.environ.get('CHANGE','').strip() or 'Manual workflow run'
+          results=json.loads(os.environ['RESULTS'])
+          ok=all(v['result']=='success' or (k=='publish-desktop' and v['result']=='skipped') for k,v in results.items() if k!='discord-start')
+          send('BUILD_URL','Nightwave Games • '+('Build successful' if ok else 'Build unsuccessful'),'\n'.join(k+': '+v['result'] for k,v in results.items())+'\n[GitHub run]('+link+')',5763719 if ok else 15548997)
+          if ok:
+              version=results['windows']['outputs'].get('version','')
+              detail='Version '+version+' — build and publish command completed.'
+              send('RELEASE_URL','Nightwave Games • Update',detail+'\n'+change+'\nhttps://github.com/refusebtw/nightwave-games/releases',7758042)
+          PY
