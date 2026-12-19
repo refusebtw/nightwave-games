@@ -22,3 +22,5 @@ test('duplicate titles ignore dotted versions and case',()=>{assert.equal(scanne
 test('executable identity ignores extension case and architecture suffix',()=>{assert.equal(scanner.identity('Game_x64.EXE'),scanner.identity('game_x86.exe'));});
 
 test('artwork matching preserves international titles',()=>{const map=new Map([[covers.norm('猫'),'cat.png'.split(',')],[covers.norm('犬'),['dog.png']]]);assert.equal(covers.match(map,'猫',null),'cat.png');assert.equal(covers.match(map,'犬',null),'dog.png');});
+
+test('invalid title artwork can fall back to valid folder artwork',()=>{const map=new Map([[covers.norm('Example'),['bad.png']],[covers.norm('Example Folder'),['good.png']]]);assert.equal(covers.match(map,'Example',path.join('Example Folder','game.exe'),p=>p==='good.png'?100:-1),'good.png');});
