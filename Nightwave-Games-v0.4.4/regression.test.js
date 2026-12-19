@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const covers=require('./covers');
+const scanner=require('./scanner');
+test('reject invalid artwork and select valid alternative',()=>{const a=path.join('a','cover.png'),b=path.join('b','poster.png');assert.equal(covers.match(new Map([['game',[a,b]]]),'Game',null,p=>p===a?-1:40),b);});
+test('reject ambiguous artwork',()=>{assert.equal(covers.match(new Map([['game',['a.png','b.png']]]),'Game',null,()=>40),null);});
+test('prefer higher quality artwork',()=>{assert.equal(covers.match(new Map([['game',['a.png','b.png']]]),'Game',null,p=>p==='a.png'?70:30),'a.png');});
+test('recursive scanner ignores helpers and merges architecture variants',async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),'nw-test-'));try{const dir=path.join(root,'nested','Game');await fs.mkdir(dir,{recursive:true});for(const f of ['Game-x86.exe','Game-x64.exe','uninstall.exe'])await fs.writeFile(path.join(dir,f),'');const result=await scanner.scan(root);assert.equal(result.items.length,1);assert.match(result.items[0].path,/x64\.exe$/);}finally{await fs.rm(root,{recursive:true,force:true});}});
