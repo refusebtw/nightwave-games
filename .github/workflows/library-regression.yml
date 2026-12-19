@@ -39,6 +39,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Test configuration failed' }
           npm run build:win
           if ($LASTEXITCODE -ne 0) { throw 'Test installer build failed' }
+      - name: Smoke test packaged application
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/win-unpacked -Filter '*.exe' | Where-Object { $_.Name -eq 'Nightwave Games Testing.exe' } | Select-Object -First 1
+          if (-not $exe) { throw 'Packaged executable missing' }
+          $p = Start-Process -FilePath $exe.FullName -PassThru
+          try {
+            Start-Sleep -Seconds 15
+            $p.Refresh()
+            if ($p.HasExited) { throw "Application exited during startup: $($p.ExitCode)" }
+            if (-not (Test-Path (Join-Path $env:APPDATA 'nightwave-games-testing'))) { throw 'Isolated library directory missing' }
+          } finally {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Nightwave-Games-testing-installer
