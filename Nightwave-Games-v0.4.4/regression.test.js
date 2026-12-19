@@ -24,3 +24,5 @@ test('executable identity ignores extension case and architecture suffix',()=>{a
 test('artwork matching preserves international titles',()=>{const map=new Map([[covers.norm('猫'),'cat.png'.split(',')],[covers.norm('犬'),['dog.png']]]);assert.equal(covers.match(map,'猫',null),'cat.png');assert.equal(covers.match(map,'犬',null),'dog.png');});
 
 test('invalid title artwork can fall back to valid folder artwork',()=>{const map=new Map([[covers.norm('Example'),['bad.png']],[covers.norm('Example Folder'),['good.png']]]);assert.equal(covers.match(map,'Example',path.join('Example Folder','game.exe'),p=>p==='good.png'?100:-1),'good.png');});
+
+test('large artwork library matches 10000 distinct titles without scanning unrelated candidates',t=>{const count=10000,map=new Map();for(let i=0;i<count;i++)map.set(covers.norm('Game '+i),['cover-'+i+'.png']);let checks=0;const start=performance.now();for(let i=0;i<count;i++)assert.equal(covers.match(map,'Game '+i,null,()=>{checks++;return 100;}),'cover-'+i+'.png');assert.equal(checks,count);t.diagnostic('10000 indexed matches in '+(performance.now()-start).toFixed(1)+' ms; '+checks+' candidate checks');});
