@@ -9,7 +9,8 @@
     "start": "electron .",
     "build:win": "electron-builder --win nsis --x64 --publish never",
     "release:win": "electron-builder --win nsis --x64 --publish always",
-    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check scanner.js && node --check covers.js && node --check chrome-companion/background.js && node --check chrome-companion/content.js && node --check chrome-companion/options.js && node --check chrome-companion/popup.js"
+    "check": "node --check main.js && node --check preload.js && node --check renderer.js && node --check scanner.js && node --check covers.js && node --check chrome-companion/background.js && node --check chrome-companion/content.js && node --check chrome-companion/options.js && node --check chrome-companion/popup.js",
+    "test": "npm run check && node --test regression.test.js"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
