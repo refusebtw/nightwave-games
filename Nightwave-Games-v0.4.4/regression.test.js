@@ -18,3 +18,5 @@ test('scanner reports inaccessible or missing root without inventing games',asyn
 test('duplicate titles preserve word boundaries',()=>{assert.notEqual(scanner.duplicateKey('AB C','a.exe'),scanner.duplicateKey('A BC','b.exe'));});
 test('duplicate titles preserve international letters',()=>{assert.notEqual(scanner.duplicateKey('猫','a.exe'),scanner.duplicateKey('犬','b.exe'));});
 test('duplicate titles ignore dotted versions and case',()=>{assert.equal(scanner.duplicateKey('Example Game v1.2','a.exe'),scanner.duplicateKey('EXAMPLE GAME v2.0','b.exe'));});
+
+test('executable identity ignores extension case and architecture suffix',()=>{assert.equal(scanner.identity('Game_x64.EXE'),scanner.identity('game_x86.exe'));});
