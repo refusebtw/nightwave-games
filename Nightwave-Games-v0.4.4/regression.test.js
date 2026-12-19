@@ -14,3 +14,7 @@ test('recursive scanner ignores helpers and merges architecture variants',async(
 test('cover index associates named cover with its game folder',async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),'nw-cover-'));try{const dir=path.join(root,'Example Game');await fs.mkdir(dir);const image=path.join(dir,'cover.png');await fs.writeFile(image,'');assert.equal(covers.match(covers.index(root),'Example Game',null),image);}finally{await fs.rm(root,{recursive:true,force:true});}});
 test('all invalid artwork candidates leave game unmatched',()=>{assert.equal(covers.match(new Map([['game',['a.png','b.png']]]),'Game',null,()=>-1),null);});
 test('scanner reports inaccessible or missing root without inventing games',async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),'nw-missing-'));await fs.rm(root,{recursive:true,force:true});const result=await scanner.scan(root);assert.deepEqual(result.items,[]);assert.equal(result.skipped,1);});
+
+test('duplicate titles preserve word boundaries',()=>{assert.notEqual(scanner.duplicateKey('AB C','a.exe'),scanner.duplicateKey('A BC','b.exe'));});
+test('duplicate titles preserve international letters',()=>{assert.notEqual(scanner.duplicateKey('猫','a.exe'),scanner.duplicateKey('犬','b.exe'));});
+test('duplicate titles ignore dotted versions and case',()=>{assert.equal(scanner.duplicateKey('Example Game v1.2','a.exe'),scanner.duplicateKey('EXAMPLE GAME v2.0','b.exe'));});
