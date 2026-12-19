@@ -19,3 +19,24 @@ jobs:
           node-version: '22'
       - name: Syntax and regression tests
         run: npm test
+  test-installer:
+    needs: regression
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Nightwave-Games-v0.4.4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build isolated test installer
+        run: npx electron-builder --win nsis --x64 --publish never -c.appId=com.nightwave.games.testing "-c.productName=Nightwave Games Testing" -c.artifactName=Nightwave-Games-Testing.exe -c.nsis.shortcutName=Nightwave-Testing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nightwave-Games-testing-installer
+          path: Nightwave-Games-v0.4.4/dist/Nightwave-Games-Testing.exe
+          if-no-files-found: error
+          retention-days: 7
