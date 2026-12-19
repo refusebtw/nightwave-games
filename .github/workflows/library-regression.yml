@@ -33,7 +33,12 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build isolated test installer
-        run: npx electron-builder --win nsis --x64 --publish never -c.appId=com.nightwave.games.testing "-c.productName=Nightwave Games Testing" -c.artifactName=Nightwave-Games-Testing.exe -c.nsis.shortcutName=Nightwave-Testing
+        shell: pwsh
+        run: |
+          node -e "const fs=require('fs');const p=require('./package.json');p.productName='Nightwave Games Testing';p.build.appId='com.nightwave.games.testing';p.build.productName=p.productName;p.build.artifactName='Nightwave-Games-Testing.exe';p.build.nsis.shortcutName='Nightwave-Testing';delete p.build.publish;fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
+          if ($LASTEXITCODE -ne 0) { throw 'Test configuration failed' }
+          npm run build:win
+          if ($LASTEXITCODE -ne 0) { throw 'Test installer build failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: Nightwave-Games-testing-installer
