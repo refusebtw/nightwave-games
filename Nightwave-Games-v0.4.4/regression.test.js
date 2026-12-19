@@ -20,3 +20,5 @@ test('duplicate titles preserve international letters',()=>{assert.notEqual(scan
 test('duplicate titles ignore dotted versions and case',()=>{assert.equal(scanner.duplicateKey('Example Game v1.2','a.exe'),scanner.duplicateKey('EXAMPLE GAME v2.0','b.exe'));});
 
 test('executable identity ignores extension case and architecture suffix',()=>{assert.equal(scanner.identity('Game_x64.EXE'),scanner.identity('game_x86.exe'));});
+
+test('artwork matching preserves international titles',()=>{const map=new Map([[covers.norm('猫'),'cat.png'.split(',')],[covers.norm('犬'),['dog.png']]]);assert.equal(covers.match(map,'猫',null),'cat.png');assert.equal(covers.match(map,'犬',null),'dog.png');});
