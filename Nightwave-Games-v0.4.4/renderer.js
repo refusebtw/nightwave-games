@@ -22,10 +22,10 @@ function render(){
  $('eyebrowView').textContent=nav[view].toUpperCase();$('count').textContent=`${list.length} GAMES`;
  const grid=$('grid');grid.classList.toggle('list-mode',listMode);coverObserver.disconnect();grid.replaceChildren();const sort=$('librarySort').value;if(sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name));if(sort==='recent')list.sort((a,b)=>String(b.lastPlayed||'').localeCompare(String(a.lastPlayed||'')));if(!list.some(g=>g.id===selectedId))selectedId=list[0]?.id||null;updateSelection();
  if(!list.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=games.length?'No games match this section.':'Your library is empty. Import a folder to get started.';grid.append(empty);return;}
- for(const g of list){const card=document.createElement('article');card.className='game';const art=document.createElement('div');art.className='cover';addCover(art,g,true);wireCoverDrop(art,g.id);art.oncontextmenu=e=>{e.preventDefault();openDetails(g.id);};
+ const cards=document.createDocumentFragment();for(const g of list){const card=document.createElement('article');card.className='game';const art=document.createElement('div');art.className='cover';addCover(art,g,true);wireCoverDrop(art,g.id);art.oncontextmenu=e=>{e.preventDefault();openDetails(g.id);};
  const overlay=document.createElement('div');overlay.className='cover-overlay';const play=document.createElement('button');play.className='play-now';play.textContent='▶  PLAY';play.onclick=async e=>{e.stopPropagation();await playGame(g.id);};const more=document.createElement('button');more.className='cover-more';more.textContent='⋯';more.title='Game details';more.onclick=e=>{e.stopPropagation();openDetails(g.id);};overlay.append(play,more);art.append(overlay);
  const title=document.createElement('h3');title.textContent=g.name;title.title=g.name;const meta=document.createElement('div');meta.className='card-meta';const status=document.createElement('span');status.textContent=labelStatus[g.status||'never'];status.className='status-tag '+(g.status||'never');meta.append(status);if(g.favourite){const star=document.createElement('span');star.textContent='★';star.className='fav-star';meta.append(star);}
- card.append(art,title,meta);card.dataset.gameId=g.id;card.classList.toggle('selected',g.id===selectedId);card.onclick=()=>selectGame(g.id);card.ondblclick=()=>playGame(g.id);card.onkeydown=e=>{if(e.key==='Enter')selectGame(g.id);};card.tabIndex=0;grid.append(card);}
+ card.append(art,title,meta);card.dataset.gameId=g.id;card.classList.toggle('selected',g.id===selectedId);card.onclick=()=>selectGame(g.id);card.ondblclick=()=>playGame(g.id);card.onkeydown=e=>{if(e.key==='Enter')selectGame(g.id);};card.tabIndex=0;cards.append(card);}grid.append(cards);
 }
 async function refresh(){games=await call('list');render();}
 async function playGame(id){const error=await call('play',id);$('status').textContent=error||'Game launched';await refresh();}
@@ -46,7 +46,8 @@ $('detailsRemove').onclick=async()=>{if(confirm('Remove from Nightwave Games? Th
 function renameGame(name){return new Promise(resolve=>{const d=$('renameDialog');$('newName').value=name;d.onclose=()=>resolve(d.returnValue==='ok'?$('newName').value:null);d.showModal();});}
 $('add').onclick=async()=>{games=await call('add',view);render();};
 for(const id of Object.keys(nav))$(id).onclick=()=>{view=id;$('search').value='';render();};
-$('search').oninput=render;
+let searchRenderFrame=null;
+$('search').oninput=()=>{if(searchRenderFrame!==null)return;searchRenderFrame=requestAnimationFrame(()=>{searchRenderFrame=null;render();});};
 function selectGame(id){selectedId=id;document.querySelectorAll('#grid .game').forEach(c=>c.classList.toggle('selected',c.dataset.gameId===id));updateSelection();}
 function updateSelection(){const g=games.find(x=>x.id===selectedId);$('selectionPanel').hidden=!panelVisible;$('selectedName').textContent=g?.name||'Select a game';$('selectedMeta').textContent=g?labelStatus[g.status||'never']+(g.lastPlayed?' · Last played '+new Date(g.lastPlayed).toLocaleDateString():''):'';for(const id of ['selectedPlay','selectedDetails','selectedFolder'])$(id).disabled=!g;if(g)addCover($('selectedArt'),g);else $('selectedArt').replaceChildren();}
 $('selectedPlay').onclick=()=>playGame(selectedId);$('selectedDetails').onclick=()=>openDetails(selectedId);$('selectedFolder').onclick=()=>call('folder',selectedId);
