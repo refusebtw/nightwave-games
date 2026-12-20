@@ -1,2 +1,12 @@
+v0.5.18 - Development release candidate notes (not published)
+
+- Prefer 64-bit executable variants during recursive imports.
+- Create library backups before manual single, bulk and full-library removal.
+- Restore validated library backups from Settings & Updates > Library management.
+- Preserve current library before restoration; reject malformed backups and duplicate IDs.
+- Preserve favourites, play status and artwork references in restored library records. Artwork files themselves are not included in the JSON backup.
+- Regression and isolated Windows installer checks passed for commit 21b7b9b. Interactive restoration testing remains outstanding.
+
+Previous update notes:
 v0.4.1 - Windows icon fix
 Close Nightwave Games. Extract this ZIP into a separate folder. Copy main.js and package.json into your existing project, replacing those files. Keep assets and node_modules. Run npm install, then npm start to test the window icon. Run npm run build:win to build the installer in dist. Install the new build; unpin the old taskbar shortcut and pin the new app if necessary. Existing library remains in the same appData directory. Windows runtime and installer build not tested here.
