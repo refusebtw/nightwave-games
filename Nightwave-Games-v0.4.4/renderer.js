@@ -65,6 +65,7 @@ $('bulkMove').onclick=()=>{const q=$('search').value.trim().toLowerCase();$('bul
 $('bulkAll').onclick=()=>document.querySelectorAll('#bulkList input').forEach(c=>c.checked=true);
 $('bulkCancel').onclick=()=>$('bulkDialog').close();
 $('bulkApply').onclick=async()=>{const ids=[...document.querySelectorAll('#bulkList input:checked')].map(c=>c.value);games=await call('bulkStatus',ids,$('bulkTarget').value);$('bulkDialog').close();render();};
+$('restoreLibrary').onclick=async()=>{const button=$('restoreLibrary');button.disabled=true;try{games=await call('restoreLibrary');invalidateCovers();render();}catch(e){$('status').textContent=String(e.message||e);}finally{button.disabled=false;}};
 $('removeAll').onclick=async()=>{try{games=await call('removeAll');invalidateCovers();render();if(!games.length){$('updatesDialog').close();$('status').textContent='Library cleared.';}}catch{}};
 const categoryGames=()=>games.filter(g=>view==='all'||(view==='favs'?g.favourite:(g.status||'never')===view));
 $('manageGames').onclick=()=>{$('manageTitle').textContent='Remove games · '+nav[view];$('manageList').replaceChildren();for(const g of categoryGames()){const l=document.createElement('label');const c=document.createElement('input');c.type='checkbox';c.value=g.id;l.append(c,document.createTextNode(' '+g.name));$('manageList').append(l);}$('manageDialog').showModal();};
