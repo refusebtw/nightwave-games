@@ -31,3 +31,7 @@ test('backup retention keeps ten newest and excludes manual backups',()=>{const 
 
 
 test('scanner prefers explicit 64-bit variants across architecture naming conventions',async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),'nw-arch-'));try{for(const [i,pair] of [['32bit','64bit'],['win32','win64'],['x86','x64'],['32','64']].entries()){const dir=path.join(root,'Game'+i);await fs.mkdir(dir);for(const suffix of pair)await fs.writeFile(path.join(dir,'Example_'+suffix+'.exe'),'');await fs.writeFile(path.join(dir,'Example.exe'),'');}const result=await scanner.scan(root);assert.equal(result.items.length,4);for(const item of result.items)assert.match(item.path,/(?:64bit|win64|x64|_64)\.exe$/i);}finally{await fs.rm(root,{recursive:true,force:true});}});
+
+
+test('backup validation preserves library metadata and accepts an empty library',()=>{const games=[{id:'a',name:'Example',path:'C:/Games/Example.exe',favourite:true,status:'played',cover:'cover.png',lastPlayed:'2026-12-20'}];assert.deepEqual(scanner.parseLibraryBackup(JSON.stringify(games)),games);assert.deepEqual(scanner.parseLibraryBackup('[]'),[]);});
+test('backup validation rejects corruption, invalid entries and duplicate IDs',()=>{const g={id:'a',name:'Example',path:'game.exe'};for(const raw of ['{','{}','[null]',JSON.stringify([{...g,path:''}]),JSON.stringify([g,g])])assert.throws(()=>scanner.parseLibraryBackup(raw));});
