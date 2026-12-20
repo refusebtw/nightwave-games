@@ -3,11 +3,12 @@ const $=id=>document.getElementById(id);
 let games=[],view='all',activeGame=null,candidates=[];
 const nav={all:'All Games',playing:'Currently Playing',never:'Never Played',played:'Played',favs:'Favourites'};
 const labelStatus={never:'Never played',playing:'Currently playing',played:'Played'};
-const coverCache=new Map();let selectedId=null;let listMode=localStorage.getItem('nw-view')==='list';let panelVisible=localStorage.getItem('nw-panel')!=='off';
+const coverCache=new Map();const coverCacheLimit=256;
+function cacheCover(id,val){coverCache.delete(id);coverCache.set(id,val);while(coverCache.size>coverCacheLimit)coverCache.delete(coverCache.keys().next().value);}let selectedId=null;let listMode=localStorage.getItem('nw-view')==='list';let panelVisible=localStorage.getItem('nw-panel')!=='off';
 const call=async(fn,...args)=>{try{return await api[fn](...args);}catch(e){$('status').textContent=e.message;throw e;}};
 const coverPending=new Map(),coverQueue=[];let coverActive=0;
-function pumpCovers(){while(coverActive<4&&coverQueue.length){const job=coverQueue.shift();if(coverPending.get(job.id)!==job){job.resolve(null);continue;}coverActive++;call('artwork',job.id).then(val=>{if(coverPending.get(job.id)===job){coverCache.set(job.id,val);job.resolve(val);}else job.resolve(null);},()=>job.resolve(null)).finally(()=>{if(coverPending.get(job.id)===job)coverPending.delete(job.id);coverActive--;pumpCovers();});}}
-function requestCover(id){if(coverCache.has(id))return Promise.resolve(coverCache.get(id));if(coverPending.has(id))return coverPending.get(id).promise;const job={id};job.promise=new Promise(resolve=>{job.resolve=resolve;});coverPending.set(id,job);coverQueue.push(job);pumpCovers();return job.promise;}
+function pumpCovers(){while(coverActive<4&&coverQueue.length){const job=coverQueue.shift();if(coverPending.get(job.id)!==job){job.resolve(null);continue;}coverActive++;call('artwork',job.id).then(val=>{if(coverPending.get(job.id)===job){cacheCover(job.id,val);job.resolve(val);}else job.resolve(null);},()=>job.resolve(null)).finally(()=>{if(coverPending.get(job.id)===job)coverPending.delete(job.id);coverActive--;pumpCovers();});}}
+function requestCover(id){if(coverCache.has(id)){const val=coverCache.get(id);cacheCover(id,val);return Promise.resolve(val);}if(coverPending.has(id))return coverPending.get(id).promise;const job={id};job.promise=new Promise(resolve=>{job.resolve=resolve;});coverPending.set(id,job);coverQueue.push(job);pumpCovers();return job.promise;}
 function invalidateCover(id){coverCache.delete(id);coverPending.delete(id);}
 function invalidateCovers(){coverCache.clear();coverPending.clear();}
 const coverObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){coverObserver.unobserve(entry.target);entry.target.loadCover?.();}}},{rootMargin:'300px'});
