@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - dev/library-artwork-reliability
+      - dev/library-performance
   workflow_dispatch:
 permissions:
   contents: read
